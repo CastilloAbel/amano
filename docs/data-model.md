@@ -1,0 +1,22 @@
+# Data Model
+
+## Phase 1 entity
+
+### users
+
+The first Foundation migration creates authentication identities:
+
+- `id`: UUID-like string primary key.
+- `email`: unique, normalized identity.
+- `password_hash`: Argon2id hash; never a plaintext password.
+- `role`: initially `admin`.
+- `is_active`: explicit account status.
+- `created_at`: UTC database timestamp.
+
+## Future conceptual entities
+
+The complete model is specified in `AGENTS.md`: people, categories, products, price history, inventory movements, purchases, customers, sales, credit withdrawals and settlements, payments, allocations, container types and movements, and later expenses.
+
+## Required invariants
+
+Future migrations must use foreign keys, explicit checks and indexes, preserve historical records and implement financial corrections only as reversals or compensating records. All sale, stock, payment and settlement writes must commit atomically.
