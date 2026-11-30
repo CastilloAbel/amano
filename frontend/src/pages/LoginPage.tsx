@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { apiRequest, setAccessToken } from '../services/api'
+import { useTheme } from '../hooks/useTheme'
 
 interface TokenResponse {
   access_token: string
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const { theme, toggleTheme } = useTheme()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,7 +37,18 @@ export function LoginPage() {
   return (
     <main className="auth-layout">
       <section className="auth-card" aria-labelledby="titulo-ingreso">
-        <p className="brand">A Mano</p>
+        <div className="auth-card-header">
+          <p className="brand">A Mano</p>
+          <button
+            type="button"
+            className="theme-button"
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
+            title={theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
+          >
+            {theme === 'light' ? '◐' : '☀'}
+          </button>
+        </div>
         <h1 id="titulo-ingreso">Iniciar sesión</h1>
         <form onSubmit={submit}>
           <label htmlFor="email">Correo electrónico</label>

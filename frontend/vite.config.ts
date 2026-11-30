@@ -13,10 +13,11 @@ export default defineConfig({
         name: 'A Mano',
         short_name: 'A Mano',
         description: 'Administración privada para el comercio A Mano',
-        theme_color: '#e76f51',
-        background_color: '#fffaf7',
+        theme_color: '#0ea5e9',
+        background_color: '#f8fafc',
         display: 'standalone',
         start_url: '/',
+        lang: 'es-AR',
         icons: [
           { src: 'pwa-192x192.svg', sizes: '192x192', type: 'image/svg+xml' },
           { src: 'pwa-512x512.svg', sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' },
