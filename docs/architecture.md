@@ -33,3 +33,9 @@ The PWA uses an online-first app-shell cache. Private API responses are never ca
 ## Boundaries
 
 There are no microservices, queues, Redis, Kubernetes or external paid resources in this phase.
+
+## Phase 2 catalog and inventory
+
+Catalog data uses people, categories, products and historical product prices. Ownership remains independent from the authenticated operator. Stock is maintained together with an append-only inventory movement ledger and purchase items. Positive quantities increase stock; insufficient stock is rejected rather than silently allowed.
+
+Money and inventory quantities use PostgreSQL `NUMERIC` and Python `Decimal`. Sales and settlements do not exist yet.

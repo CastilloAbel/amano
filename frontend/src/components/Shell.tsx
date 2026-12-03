@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { useTheme } from '../hooks/useTheme'
 import { setAccessToken } from '../services/api'
@@ -10,44 +10,56 @@ export function Shell() {
 
   const navigation = [
     { to: '/', label: 'Inicio', icon: <BottleHandIcon className="nav-icon" /> },
-    { to: '/ventas', label: 'Ventas', icon: <span aria-hidden="true">+</span> },
-    { to: '/stock', label: 'Stock', icon: <span aria-hidden="true">▦</span> },
-    { to: '/fiados', label: 'Fiados', icon: <span aria-hidden="true">◷</span> },
-    { to: '/mas', label: 'Más', icon: <span aria-hidden="true">•••</span> },
+    { to: '/productos', label: 'Productos', icon: <span aria-hidden="true">▦</span> },
+    { to: '/categorias', label: 'Categorías', icon: <span aria-hidden="true">◫</span> },
+    { to: '/stock', label: 'Stock', icon: <span aria-hidden="true">⇅</span> },
   ]
 
-  function logout() {
-    setAccessToken(null)
-    navigate('/iniciar-sesion')
-  }
-
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <strong>A Mano</strong>
-        <div className="topbar-actions">
+    <div className="min-h-dvh bg-surface-50 pb-20 dark:bg-surface-950 lg:pb-0">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-surface-200 bg-white px-3 dark:border-surface-800 dark:bg-surface-900 sm:px-6 lg:pl-64">
+        <strong className="text-lg font-extrabold tracking-tight text-primary-700 dark:text-primary-300">
+          A Mano
+        </strong>
+        <div className="flex items-center gap-1 sm:gap-3">
           <button
             type="button"
-            className="theme-button"
+            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-surface-600 hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-800 sm:px-3"
+            onClick={() => {
+              setAccessToken(null)
+              navigate('/iniciar-sesion', { replace: true })
+            }}
+          >
+            Cerrar sesión
+          </button>
+          <button
+            type="button"
+            className="min-h-11 w-11 rounded-xl text-lg text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-surface-800"
             onClick={toggleTheme}
             aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
             title={theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
           >
             {theme === 'light' ? '◐' : '☀'}
           </button>
-          <button type="button" className="text-button" onClick={logout}>Salir</button>
         </div>
       </header>
-      <main className="content">
-        <section className="welcome-card">
-          <p className="eyebrow">Operación principal</p>
-          <h1>Bienvenido</h1>
-          <p>La plataforma está preparada para comenzar la gestión.</p>
-        </section>
+      <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-6 sm:py-7 lg:ml-60 lg:px-8">
+        <Outlet />
       </main>
-      <nav className="bottom-nav" aria-label="Navegación principal">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-surface-200 bg-white/95 px-1 py-2 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur dark:border-surface-800 dark:bg-surface-900/95 lg:inset-y-16 lg:right-auto lg:w-60 lg:grid-cols-1 lg:content-start lg:border-r lg:border-t-0 lg:p-4"
+        aria-label="Navegación principal"
+      >
         {navigation.map((item) => (
-          <NavLink key={item.to} to={item.to} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'}>
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            className={({ isActive }) => [
+              'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-surface-500 transition hover:bg-surface-100 hover:text-primary-700 dark:text-surface-400 dark:hover:bg-surface-800 sm:text-xs lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm',
+              isActive && 'bg-primary-50 font-bold text-primary-700 dark:bg-surface-800 dark:text-primary-300',
+            ].filter(Boolean).join(' ')}
+          >
             {item.icon}
             <span>{item.label}</span>
           </NavLink>

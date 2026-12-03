@@ -83,3 +83,25 @@ The Phase 1 PWA is online-only. It caches static app-shell assets but never cach
 ## Scope
 
 No catalog, sales, fiados, container ledger or expense features are implemented in Phase 1. Do not create external resources or deploy the application without approval.
+
+## Phase 2 — Catalog and inventory
+
+Phase 2 provides people, categories, products, price history, purchases and auditable inventory movements. Products require an owner and category, support decimal quantities and never receive invented prices or opening stock.
+
+Initialize the Abel and Mirna people records locally:
+
+```sh
+cd backend
+uv run python bootstrap_people.py
+```
+
+Protected API routes:
+
+- `/api/v1/catalog/people`
+- `/api/v1/catalog/categories`
+- `/api/v1/catalog/products`
+- `/api/v1/inventory/prices/{product_id}`
+- `/api/v1/inventory/purchases`
+- `/api/v1/inventory/movements`
+
+No sales, fiados, container ledger or expense features are implemented in this phase.

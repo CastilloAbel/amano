@@ -8,6 +8,88 @@ The project starts from an empty directory. Do not assume any existing implement
 
 All user-facing content MUST be in Spanish (Argentina), including labels, validation messages, errors, dates, accessibility labels and PWA metadata. Source code, identifiers, technical documentation and commits should be in English. Use ARS and `es-AR` formatting; use `America/Argentina/Cordoba` for business reporting and UTC for stored timestamps.
 
+## 1.1 Verified implementation status
+
+Phase 1 is implemented and verified. Phase 2 is implemented in source code and migrations. Product creation, category creation and catalog listing are verified through the HTTP API.
+
+Completed:
+
+- Git monorepo initialized with frontend and backend directories.
+- React 19, strict TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query and vite-plugin-pwa.
+- FastAPI, uv, SQLAlchemy 2, psycopg, Pydantic 2 and Alembic.
+- PostgreSQL 17 in Docker Compose on port 5432 in the local development environment.
+- Bearer JWT authentication with Argon2id password hashing.
+- Spanish responsive shell, light/dark themes and bottle-and-hand Inicio icon.
+- Bearer token restored by `sessionStorage` in `frontend/src/services/api.ts`; do not use `localStorage`.
+- Catalog models, schemas, services and protected API routes.
+- Catalog and inventory migrations applied.
+- Abel and Mirna initialization command implemented.
+- Frontend lint, typecheck, tests and production build currently pass.
+- Backend Ruff and mypy currently pass.
+
+Phase 2 source locations:
+
+- `backend/app/models/catalog.py`
+- `backend/app/schemas/catalog.py`
+- `backend/app/api/catalog.py`
+- `backend/app/api/inventory.py`
+- `backend/app/services/catalog_service.py`
+- `backend/app/services/inventory_service.py`
+- `backend/migrations/versions/20261130_0002_catalog_inventory.py`
+- `frontend/src/pages/CatalogPage.tsx`
+- `frontend/src/pages/InventoryPage.tsx`
+- `frontend/src/types/catalog.ts`
+
+### Verified local startup and diagnosis commands
+
+Before changing code, stop existing backend/frontend instances and stop/restart only the component required for diagnosis.
+
+```sh
+# Repository root
+docker compose up -d db
+
+cd backend
+uv sync --group dev
+uv run alembic upgrade head
+uv run python bootstrap_people.py
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 3000
+
+# Separate terminal
+cd frontend
+npm ci
+npm run dev
+```
+
+Before continuing Phase 2, verify:
+
+- `docker ps` shows `amano-db-1` healthy and the expected published port.
+- `GET /api/v1/health` returns HTTP 200.
+- Login succeeds and protected `/api/v1/auth/me` returns Abel.
+- `GET /api/v1/catalog/people` and `/categories` return authenticated JSON.
+- `POST /api/v1/catalog/products` is reproduced with synthetic values and visible uvicorn traceback.
+- Frontend API calls use `sessionStorage` bearer token and `VITE_API_BASE_URL`.
+
+After resolving the HTTP 500, run backend and frontend quality checks plus an integration test for the POST route.
+
+## 1.2 Resolved continuity issue
+
+The catalog's `GET /api/v1/catalog/products` returned HTTP 500 because `list_products` validated `product.__dict__`, which omitted the required `owner` and `category` relationships. The route now eager-loads those relationships and validates the ORM object; `backend/tests/test_catalog_inventory.py` covers creating a category and product, then reading the product from the catalog.
+
+Do not recreate the PostgreSQL development database while debugging. Archive products through `DELETE /api/v1/catalog/products/{product_id}`; it is logical archival and must preserve historical records.
+
+## 1.3 Implementation decisions already confirmed
+
+- Authentication uses expiring JWT bearer tokens. The frontend stores the token in `sessionStorage` only, never in `localStorage` or private PWA API caches.
+- The business palette is sky blue based on primary 50–950 and surface 50–950 in `frontend/src/styles.css`; preserve light and dark themes.
+- The brand PWA uses `es-AR` and an online-only app shell. Do not cache private API responses or queue financial mutations offline.
+- The Inicio navigation icon is a custom bottle-and-hand SVG in `frontend/src/components/BottleHandIcon.tsx`.
+- The local API port is 3000 and the Vite port is 5173.
+- PostgreSQL 17 is used by Docker Compose locally on port 5432 in the current environment.
+- Abel and Mirna are initialized by `backend/bootstrap_people.py`; it must remain idempotent.
+- Development data is synthetic. No real prices, opening stock, SKU, purchase cost or catalog seed is created automatically.
+- Product deletion must be logical archival: set `is_active=false` and preserve historical prices, movements and purchases.
+- Categories and owners are business records, not hardcoded UI-only choices.
+
 ## 2. Architecture and stack
 
 Use a single Git monorepo and a modular monolith backend. Do not introduce microservices, Kubernetes, Redis, queues or paid services without approval.

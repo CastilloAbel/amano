@@ -2,7 +2,9 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
+from app.api.catalog import router as catalog_router
 from app.api.health import router as health_router
+from app.api.inventory import router as inventory_router
 from app.core.config import settings
 from app.core.security import get_current_user
 
@@ -24,6 +26,8 @@ app.add_middleware(
 
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(catalog_router, prefix="/api/v1")
+app.include_router(inventory_router, prefix="/api/v1")
 
 
 @app.get("/api/v1/protected", dependencies=[Depends(get_current_user)])

@@ -13,6 +13,15 @@ The first Foundation migration creates authentication identities:
 - `is_active`: explicit account status.
 - `created_at`: UTC database timestamp.
 
+## Phase 2 entities
+
+- `people`: separate owner/seller identities; Abel and Mirna are initialized by an explicit idempotent command.
+- `categories`: active product categories.
+- `products`: owner, category, name, SKU, decimal stock, sale unit and archive status.
+- `product_prices`: immutable historical price records.
+- `purchases` and `purchase_items`: optional supplier and acquisition cost.
+- `inventory_movements`: signed quantities with balance snapshots, actor, reason, source reference and timestamp.
+
 ## Future conceptual entities
 
 The complete model is specified in `AGENTS.md`: people, categories, products, price history, inventory movements, purchases, customers, sales, credit withdrawals and settlements, payments, allocations, container types and movements, and later expenses.

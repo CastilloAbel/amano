@@ -128,10 +128,24 @@
 .auth-card-header { display: flex; align-items: center; justify-content: space-between; }
 .auth-card-header .brand { margin: 0; }
 
-@layer utilities {
-  .gradient-text { @apply bg-gradient-to-r from-primary-500 to-primary-700 bg-clip-text text-transparent; }
-  .glass { @apply bg-white/70 dark:bg-surface-800/70 backdrop-blur-xl; }
-  .card-hover { @apply transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-primary-500/10; }
+.phase-page { max-width: 960px; margin: 0 auto; display: grid; gap: 18px; }
+.page-heading h1 { margin: 4px 0 0; }
+.catalog-form { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--color-surface-200); border-radius: 16px; background: #fff; }
+.dark .catalog-form { background: var(--color-surface-900); border-color: var(--color-surface-800); }
+.catalog-form label { display: grid; gap: 6px; color: var(--color-surface-700); font-weight: 700; }
+.dark .catalog-form label { color: var(--color-surface-200); }
+.catalog-form input, .catalog-form select { width: 100%; min-height: 48px; padding: 10px 12px; color: inherit; background: #fff; border: 1px solid var(--color-surface-300); border-radius: 10px; }
+.dark .catalog-form input, .dark .catalog-form select { background: var(--color-surface-800); border-color: var(--color-surface-700); }
+.catalog-form button { border: 0; border-radius: 10px; color: #fff; background: var(--color-primary-600); font-weight: 800; }
+.product-list, .movement-list { display: grid; gap: 10px; }
+.product-card, .movement-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-surface-200); border-radius: 14px; background: #fff; }
+.dark .product-card, .dark .movement-card { background: var(--color-surface-900); border-color: var(--color-surface-800); }
+.product-card small, .movement-card small { display: block; color: var(--color-surface-500); }
+.product-meta { display: grid; gap: 4px; text-align: right; }
+
+@media (min-width: 600px) {
+  .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-form .form-error, .catalog-form button { grid-column: 1 / -1; }
 }
 
 @media (min-width: 800px) {
