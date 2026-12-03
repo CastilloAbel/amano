@@ -10,9 +10,12 @@ export function Shell() {
 
   const navigation = [
     { to: '/', label: 'Inicio', icon: <BottleHandIcon className="nav-icon" /> },
+    { to: '/ventas', label: 'Ventas', icon: <span aria-hidden="true">$</span> },
     { to: '/productos', label: 'Productos', icon: <span aria-hidden="true">▦</span> },
     { to: '/categorias', label: 'Categorías', icon: <span aria-hidden="true">◫</span> },
     { to: '/stock', label: 'Stock', icon: <span aria-hidden="true">⇅</span> },
+    { to: '/fiados', label: 'Fiados', icon: <span aria-hidden="true">◷</span> },
+    { to: '/clientes', label: 'Clientes', icon: <span aria-hidden="true">♙</span> },
   ]
 
   return (
@@ -47,7 +50,7 @@ export function Shell() {
         <Outlet />
       </main>
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-surface-200 bg-white/95 px-1 py-2 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur dark:border-surface-800 dark:bg-surface-900/95 lg:inset-y-16 lg:right-auto lg:w-60 lg:grid-cols-1 lg:content-start lg:border-r lg:border-t-0 lg:p-4"
+        className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-surface-200 bg-white/95 px-1 py-2 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur dark:border-surface-800 dark:bg-surface-900/95 lg:inset-y-16 lg:right-auto lg:w-60 lg:flex-col lg:content-start lg:overflow-x-visible lg:border-r lg:border-t-0 lg:p-4"
         aria-label="Navegación principal"
       >
         {navigation.map((item) => (
@@ -56,7 +59,7 @@ export function Shell() {
             to={item.to}
             end={item.to === '/'}
             className={({ isActive }) => [
-              'flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-surface-500 transition hover:bg-surface-100 hover:text-primary-700 dark:text-surface-400 dark:hover:bg-surface-800 sm:text-xs lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm',
+              'flex min-h-11 min-w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-medium text-surface-500 transition hover:bg-surface-100 hover:text-primary-700 dark:text-surface-400 dark:hover:bg-surface-800 sm:text-xs lg:min-w-0 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm',
               isActive && 'bg-primary-50 font-bold text-primary-700 dark:bg-surface-800 dark:text-primary-300',
             ].filter(Boolean).join(' ')}
           >

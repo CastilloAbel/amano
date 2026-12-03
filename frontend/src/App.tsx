@@ -4,8 +4,11 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { CatalogPage } from './pages/CatalogPage'
 import { CategoriesPage } from './pages/CategoriesPage'
+import { CreditsPage } from './pages/CreditsPage'
+import { CustomersPage } from './pages/CustomersPage'
 import { InventoryPage } from './pages/InventoryPage'
 import { LoginPage } from './pages/LoginPage'
+import { SalesPage } from './pages/SalesPage'
 import { ApiError, apiRequest, getAccessToken, setAccessToken } from './services/api'
 
 type SessionStatus = 'checking' | 'authenticated' | 'unauthenticated' | 'error'
@@ -120,6 +123,9 @@ export default function App() {
           <Route path="/productos" element={<CatalogPage />} />
           <Route path="/categorias" element={<CategoriesPage />} />
           <Route path="/stock" element={<InventoryPage />} />
+          <Route path="/ventas" element={<SalesPage />} />
+          <Route path="/fiados" element={<CreditsPage />} />
+          <Route path="/clientes" element={<CustomersPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
