@@ -1,7 +1,8 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -26,10 +27,29 @@ def set_price(
     db: Session = Depends(get_db),
     actor: User = Depends(get_current_user),
 ) -> dict[str, str | Decimal]:
-    product = db.get(Product, product_id)
+    product = db.scalar(select(Product).where(Product.id == product_id).with_for_update())
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
-    price = ProductPrice(product_id=product_id, amount=payload.amount, created_by_id=actor.id)
+    effective_at = db.scalar(select(func.clock_timestamp()))
+    if effective_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo determinar la fecha del nuevo precio",
+        )
+    latest_effective_at = db.scalar(
+        select(ProductPrice.effective_at)
+        .where(ProductPrice.product_id == product_id)
+        .order_by(ProductPrice.effective_at.desc())
+        .limit(1)
+    )
+    if latest_effective_at is not None and effective_at <= latest_effective_at:
+        effective_at = latest_effective_at + timedelta(microseconds=1)
+    price = ProductPrice(
+        product_id=product_id,
+        amount=payload.amount,
+        effective_at=effective_at,
+        created_by_id=actor.id,
+    )
     db.add(price)
     db.commit()
     db.refresh(price)
