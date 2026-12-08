@@ -134,13 +134,13 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
       <ul className="divide-y divide-surface-100 dark:divide-surface-800">
         {withdrawal.items.map((item) => {
           const outstanding = Number(item.outstanding_quantity)
-          if (outstanding <= 0) return null
           return (
             <li key={item.id} className="flex min-h-14 items-center gap-3 py-2">
               <input
                 type="checkbox"
                 className="size-5 shrink-0"
                 checked={selectedIds.includes(item.id)}
+                disabled={outstanding <= 0}
                 onChange={(event) =>
                   setSelectedIds((current) =>
                     event.target.checked
@@ -153,7 +153,10 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{item.product_name} · {item.owner_name}</span>
                 <span className="block text-sm text-surface-500 dark:text-surface-400">
-                  Pendiente: {formatQuantity(item.outstanding_quantity, item.sale_unit)} · Precio actual: {formatCurrency(item.current_price)}
+                  Llevó: {formatQuantity(item.quantity, item.sale_unit)}
+                  {outstanding > 0
+                    ? ` · Pendiente: ${formatQuantity(item.outstanding_quantity, item.sale_unit)} · Precio actual: ${formatCurrency(item.current_price)}`
+                    : ' · Saldado'}
                 </span>
               </span>
               <span className="shrink-0 text-sm font-semibold">
@@ -267,6 +270,7 @@ export function CreditsPage() {
   const settlementIdempotency = useRef<{ fingerprint: string; key: string } | null>(null)
   const [customerId, setCustomerId] = useState('')
   const [sellerId, setSellerId] = useState('')
+  const [expandedCustomerId, setExpandedCustomerId] = useState<string | null>(null)
   const [quantities, setQuantities] = useState<QuantityDraft>({})
 
   const productsQuery = useQuery({
@@ -288,6 +292,23 @@ export function CreditsPage() {
   const sellers = (peopleQuery.data ?? []).filter((person) => person.is_seller)
   const products = productsQuery.data ?? []
   const selectedProducts = products.filter((product) => Number(quantities[product.id] ?? 0) > 0)
+  const customerCredits = Object.values(
+    (creditsQuery.data ?? []).reduce<
+      Record<
+        string,
+        { customerId: string; customerName: string; withdrawals: CreditWithdrawal[] }
+      >
+    >((groups, withdrawal) => {
+      const group = groups[withdrawal.customer_id] ?? {
+        customerId: withdrawal.customer_id,
+        customerName: withdrawal.customer_name,
+        withdrawals: [],
+      }
+      group.withdrawals.push(withdrawal)
+      groups[withdrawal.customer_id] = group
+      return groups
+    }, {}),
+  )
 
   const withdrawalMutation = useMutation({
     mutationFn: ({ payload, idempotencyKey }: WithdrawalMutation) =>
@@ -454,7 +475,7 @@ export function CreditsPage() {
 
       <section className="space-y-4" aria-labelledby="credits-list-title">
         <h2 id="credits-list-title" className="text-2xl font-bold text-surface-900 dark:text-white">
-          Retiros y cobros
+          Deuda por cliente
         </h2>
         {creditsQuery.isPending && <p role="status">Cargando fiados…</p>}
         {creditsQuery.error && <p className="text-sm text-red-700" role="alert">{errorMessage(creditsQuery.error)}</p>}
@@ -462,14 +483,60 @@ export function CreditsPage() {
           <p className="text-sm text-red-700" role="alert">{errorMessage(settlementMutation.error)}</p>
         )}
         <div className="grid gap-4">
-          {(creditsQuery.data ?? []).map((withdrawal) => (
-            <WithdrawalCard
-              key={withdrawal.id}
-              withdrawal={withdrawal}
-              isSettling={settlementMutation.isPending}
-              onSettle={submitSettlement}
-            />
-          ))}
+          {customerCredits.map((group) => {
+            const hasUnpricedOpenItems = group.withdrawals.some((withdrawal) =>
+              !withdrawal.is_settled && withdrawal.estimated_total === null,
+            )
+            const debt = group.withdrawals.reduce(
+              (sum, withdrawal) => sum + Number(withdrawal.estimated_total ?? 0),
+              0,
+            )
+            const isExpanded = expandedCustomerId === group.customerId
+            return (
+              <article
+                key={group.customerId}
+                className="overflow-hidden rounded-2xl border border-surface-200 bg-white dark:border-surface-800 dark:bg-surface-900"
+              >
+                <button
+                  type="button"
+                  className="flex min-h-16 w-full flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-surface-50 dark:hover:bg-surface-800 sm:p-5"
+                  aria-expanded={isExpanded}
+                  onClick={() =>
+                    setExpandedCustomerId(isExpanded ? null : group.customerId)
+                  }
+                >
+                  <span>
+                    <span className="block font-bold text-surface-900 dark:text-white">
+                      {group.customerName}
+                    </span>
+                    <span className="block text-sm text-surface-500 dark:text-surface-400">
+                      {group.withdrawals.filter((withdrawal) => !withdrawal.is_settled).length} fiados pendientes · Ver detalle
+                    </span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-xs text-surface-500 dark:text-surface-400">
+                      Valor estimado al precio actual
+                    </span>
+                    <span className="text-lg font-extrabold">
+                      {hasUnpricedOpenItems ? 'Precio pendiente' : formatCurrency(debt)}
+                    </span>
+                  </span>
+                </button>
+                {isExpanded && (
+                  <div className="grid gap-4 border-t border-surface-200 p-3 dark:border-surface-800 sm:p-4">
+                    {group.withdrawals.map((withdrawal) => (
+                      <WithdrawalCard
+                        key={withdrawal.id}
+                        withdrawal={withdrawal}
+                        isSettling={settlementMutation.isPending}
+                        onSettle={submitSettlement}
+                      />
+                    ))}
+                  </div>
+                )}
+              </article>
+            )
+          })}
           {!creditsQuery.isPending && !creditsQuery.error && (creditsQuery.data ?? []).length === 0 && (
             <p className="rounded-xl bg-surface-100 p-4 text-sm dark:bg-surface-800">
               Todavía no hay retiros fiados registrados.

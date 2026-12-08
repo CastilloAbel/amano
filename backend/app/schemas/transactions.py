@@ -40,7 +40,6 @@ class OwnerDestinationInput(BaseModel):
 class SaleLineCreate(BaseModel):
     product_id: str
     quantity: Decimal = Field(gt=0, decimal_places=3)
-    unit_price: Decimal = Field(ge=0, decimal_places=2)
 
 
 class SaleCreate(BaseModel):

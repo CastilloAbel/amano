@@ -14,7 +14,7 @@ from app.models.catalog import Category, Person, Product, ProductPrice
 from app.models.transactions import Customer
 from app.models.user import User
 
-type TransactionClient = tuple[TestClient, Session, User, Person, Person, Product]
+type TransactionClient = tuple[TestClient, Session, User, Person, Person, Product, Customer]
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def transaction_client() -> Generator[TransactionClient, None, None]:
     app.dependency_overrides[get_current_user] = lambda: actor
     client = TestClient(app)
     try:
-        yield client, db, actor, owner_a, owner_b, product
+        yield client, db, actor, owner_a, owner_b, product, customer
     finally:
         client.close()
         app.dependency_overrides.pop(get_db, None)
@@ -87,15 +87,15 @@ def transaction_client() -> Generator[TransactionClient, None, None]:
 def test_paid_sale_unknown_customer_allocates_by_owner_and_is_idempotent(
     transaction_client: TransactionClient,
 ) -> None:
-    client, db, _, owner_a, owner_b, product_a = transaction_client
+    client, db, _, owner_a, owner_b, product_a, _ = transaction_client
     product_b = db.query(Product).filter(Product.owner_id == owner_b.id).one()
     request = {
         "seller_id": owner_a.id,
         "customer_id": None,
         "payment_method": "efectivo",
         "items": [
-            {"product_id": product_a.id, "quantity": "2", "unit_price": "100"},
-            {"product_id": product_b.id, "quantity": "1.5", "unit_price": "200"},
+            {"product_id": product_a.id, "quantity": "2"},
+            {"product_id": product_b.id, "quantity": "1.5"},
         ],
         "owner_destinations": [
             {"owner_id": owner_a.id, "destination_type": "cash_register"},
@@ -129,6 +129,9 @@ def test_paid_sale_unknown_customer_allocates_by_owner_and_is_idempotent(
     assert first.json()["id"] == replay.json()["id"]
     assert first.json()["customer_name"] == "Cliente desconocido"
     assert first.json()["total"] == "500.00"
+    assert {
+        item["product_id"]: item["unit_price"] for item in first.json()["items"]
+    } == {product_a.id: "100.00", product_b.id: "200.00"}
     assert {item["owner_id"]: item["amount"] for item in first.json()["allocations"]} == {
         owner_a.id: "200.00",
         owner_b.id: "300.00",
@@ -142,8 +145,7 @@ def test_paid_sale_unknown_customer_allocates_by_owner_and_is_idempotent(
 def test_credit_withdrawal_and_current_price_settlement_do_not_decrease_stock_twice(
     transaction_client: TransactionClient,
 ) -> None:
-    client, db, _, owner_a, _, product = transaction_client
-    customer = db.query(Customer).one()
+    client, db, _, owner_a, _, product, customer = transaction_client
     withdrawal = client.post(
         "/api/v1/credits",
         json={
@@ -209,13 +211,13 @@ def test_credit_withdrawal_and_current_price_settlement_do_not_decrease_stock_tw
 def test_sale_with_insufficient_stock_is_rejected_without_persisting(
     transaction_client: TransactionClient,
 ) -> None:
-    client, db, _, owner_a, _, product = transaction_client
+    client, db, _, owner_a, _, product, _ = transaction_client
     response = client.post(
         "/api/v1/sales",
         json={
             "seller_id": owner_a.id,
             "payment_method": "efectivo",
-            "items": [{"product_id": product.id, "quantity": "11", "unit_price": "100"}],
+            "items": [{"product_id": product.id, "quantity": "11"}],
             "owner_destinations": [
                 {"owner_id": owner_a.id, "destination_type": "cash_register"}
             ],

@@ -18,6 +18,7 @@ export function CatalogPage() {
   const [originalPrice, setOriginalPrice] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -43,6 +44,7 @@ export function CatalogPage() {
   }, [])
 
   function resetForm() {
+    setFormOpen(false)
     setEditingId(null)
     setOwnerId('')
     setCategoryId('')
@@ -109,7 +111,7 @@ export function CatalogPage() {
     setPrice(product.current_price ?? '')
     setOriginalPrice(product.current_price)
     setNotes(product.notes ?? '')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setFormOpen(true)
   }
 
   async function archiveProduct(product: Product) {
@@ -134,7 +136,7 @@ export function CatalogPage() {
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-5">
-      <section className="flex items-start justify-between gap-4">
+      <section className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-bold text-primary-700 dark:text-primary-300">Catálogo</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-surface-900 dark:text-white">
@@ -144,13 +146,37 @@ export function CatalogPage() {
             Administrá datos, precios y estado de tus productos.
           </p>
         </div>
+        <button
+          type="button"
+          className="min-h-12 rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700"
+          onClick={() => {
+            resetForm()
+            setFormOpen(true)
+          }}
+        >
+          Agregar producto
+        </button>
       </section>
 
-      <form
-        className="grid grid-cols-1 gap-4 rounded-2xl border border-surface-200 bg-white p-4 shadow-sm dark:border-surface-800 dark:bg-surface-900 sm:grid-cols-2 sm:p-6"
-        onSubmit={submitProduct}
-      >
-        <h2 className="col-span-full text-xl font-bold text-surface-900 dark:text-white">
+      {formOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) resetForm()
+          }}
+        >
+          <section
+            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-surface-200 bg-white p-4 shadow-2xl dark:border-surface-800 dark:bg-surface-900 sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-form-title"
+          >
+          <form
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            onSubmit={submitProduct}
+          >
+        <h2 id="product-form-title" className="col-span-full text-xl font-bold text-surface-900 dark:text-white">
           {editingId ? 'Modificar producto' : 'Agregar producto'}
         </h2>
         <label className="grid min-w-0 gap-2 text-sm font-semibold text-surface-700 dark:text-surface-200">
@@ -253,8 +279,20 @@ export function CatalogPage() {
               Cancelar
             </button>
           )}
+          {!editingId && (
+            <button
+              type="button"
+              className="min-h-12 rounded-xl border border-surface-300 px-5 font-semibold text-surface-700 hover:bg-surface-100 dark:border-surface-700 dark:text-surface-100 dark:hover:bg-surface-800"
+              onClick={resetForm}
+            >
+              Cancelar
+            </button>
+          )}
         </div>
       </form>
+          </section>
+        </div>
+      )}
 
       <section className="rounded-2xl border border-surface-200 bg-white p-4 shadow-sm dark:border-surface-800 dark:bg-surface-900 sm:p-6">
         <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

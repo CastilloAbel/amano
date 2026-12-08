@@ -152,6 +152,12 @@ def create_sale(db: Session, payload: SaleCreate, actor: User, idempotency_key: 
     for line in payload.items:
         requested[line.product_id] = requested.get(line.product_id, Decimal("0")) + line.quantity
     products = _locked_products(db, set(requested))
+    current_prices = {product_id: current_price(db, product_id) for product_id in products}
+    if any(price is None for price in current_prices.values()):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Hay productos sin precio vigente",
+        )
     owner_ids = {products[line.product_id].owner_id for line in payload.items}
     destinations = _destination_map(db, owner_ids, payload.owner_destinations)
     sale = Sale(
@@ -172,7 +178,9 @@ def create_sale(db: Session, payload: SaleCreate, actor: User, idempotency_key: 
     total = Decimal("0")
     for line in payload.items:
         product = products[line.product_id]
-        line_total = (line.quantity * line.unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
+        price = current_prices[line.product_id]
+        assert price is not None
+        line_total = (line.quantity * price).quantize(CENT, rounding=ROUND_HALF_UP)
         total += line_total
         allocations[product.owner_id] += line_total
         owner = destinations[product.owner_id][0]
@@ -185,7 +193,7 @@ def create_sale(db: Session, payload: SaleCreate, actor: User, idempotency_key: 
                 owner_name_snapshot=owner.name,
                 sale_unit_snapshot=product.sale_unit,
                 quantity=line.quantity,
-                unit_price=line.unit_price,
+                unit_price=price,
                 total=line_total,
             )
         )

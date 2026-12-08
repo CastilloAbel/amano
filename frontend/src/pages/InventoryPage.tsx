@@ -24,6 +24,7 @@ export function InventoryPage() {
   const [adjustQuantity, setAdjustQuantity] = useState('1')
   const [adjustDirection, setAdjustDirection] = useState<'increase' | 'decrease'>('increase')
   const [adjustNote, setAdjustNote] = useState('')
+  const [modal, setModal] = useState<'purchase' | 'adjustment' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -77,6 +78,7 @@ export function InventoryPage() {
       setPurchaseQuantity('1')
       setSupplier('')
       setCost('')
+      setModal(null)
       setNotice('Compra registrada y stock actualizado.')
       await load()
     } catch (caughtError) {
@@ -104,6 +106,7 @@ export function InventoryPage() {
       })
       setAdjustQuantity('1')
       setAdjustNote('')
+      setModal(null)
       setNotice('Ajuste registrado en el historial.')
       await load()
     } catch (caughtError) {
@@ -118,14 +121,27 @@ export function InventoryPage() {
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-5">
-      <section>
-        <p className="font-bold text-primary-700 dark:text-primary-300">Inventario</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-surface-900 dark:text-white">
-          Stock
-        </h1>
-        <p className="mt-2 text-surface-600 dark:text-surface-300">
-          Registrá compras y correcciones sin perder el historial de movimientos.
-        </p>
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-bold text-primary-700 dark:text-primary-300">Inventario</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-surface-900 dark:text-white">
+            Stock
+          </h1>
+          <p className="mt-2 text-surface-600 dark:text-surface-300">
+            Consultá todos los productos y registrá reposiciones o correcciones auditables.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={buttonClasses}
+          disabled={stockProducts.length === 0}
+          onClick={() => {
+            setPurchaseProductId(stockProducts[0]?.id ?? '')
+            setModal('purchase')
+          }}
+        >
+          Agregar stock
+        </button>
       </section>
 
       {error && (
@@ -145,37 +161,75 @@ export function InventoryPage() {
         </p>
       )}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Existencias actuales">
-        {stockProducts.map((product) => (
-          <article className={`${panelClasses} grid content-between gap-4`} key={product.id}>
+      <section className={`${panelClasses} grid gap-3`} aria-label="Todos los productos y existencias">
+        {products.map((product) => (
+          <article
+            className="grid min-w-0 gap-3 rounded-xl border border-surface-200 bg-surface-50 p-4 dark:border-surface-800 dark:bg-surface-950 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"
+            key={product.id}
+          >
             <div className="min-w-0">
+              <strong className="block break-words text-surface-900 dark:text-white">{product.name}</strong>
               <small className="text-surface-500 dark:text-surface-400">
                 {product.category.name} · {product.owner.name}
               </small>
-              <h2 className="mt-1 break-words text-lg font-bold text-surface-900 dark:text-white">
-                {product.name}
-              </h2>
             </div>
-            <p className="m-0 text-3xl font-extrabold text-primary-700 dark:text-primary-300">
-              {product.stock_quantity}{' '}
-              <span className="text-base font-semibold text-surface-500 dark:text-surface-400">
-                {product.sale_unit}
-              </span>
+            <p className="m-0 text-xl font-extrabold text-primary-700 dark:text-primary-300">
+              {product.track_stock
+                ? `${product.stock_quantity} ${product.sale_unit}`
+                : 'Sin control de stock'}
             </p>
+            {product.track_stock && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="min-h-11 rounded-xl border border-surface-300 px-3 text-sm font-semibold text-surface-700 hover:bg-white dark:border-surface-700 dark:text-surface-100 dark:hover:bg-surface-800"
+                  onClick={() => {
+                    setPurchaseProductId(product.id)
+                    setModal('purchase')
+                  }}
+                >
+                  Agregar
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-xl border border-surface-300 px-3 text-sm font-semibold text-surface-700 hover:bg-white dark:border-surface-700 dark:text-surface-100 dark:hover:bg-surface-800"
+                  onClick={() => {
+                    setAdjustProductId(product.id)
+                    setModal('adjustment')
+                  }}
+                >
+                  Modificar
+                </button>
+              </div>
+            )}
           </article>
         ))}
-        {!loading && stockProducts.length === 0 && (
-          <p className={`${panelClasses} col-span-full text-center text-surface-500 dark:text-surface-400`}>
-            No hay productos activos con control de stock.
+        {!loading && products.length === 0 && (
+          <p className="p-5 text-center text-surface-500 dark:text-surface-400">
+            No hay productos activos. Agregá uno desde Productos.
           </p>
         )}
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      {modal && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !saving) setModal(null)
+          }}
+        >
+          <section
+            className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-surface-200 bg-white p-4 shadow-2xl dark:border-surface-800 dark:bg-surface-900 sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stock-modal-title"
+          >
+      {modal === 'purchase' && (
         <form className={`grid grid-cols-1 gap-4 ${panelClasses}`} onSubmit={submitPurchase}>
           <div>
             <p className="font-bold text-primary-700 dark:text-primary-300">Reposición</p>
-            <h2 className="mt-1 text-xl font-bold text-surface-900 dark:text-white">
+            <h2 id="stock-modal-title" className="mt-1 text-xl font-bold text-surface-900 dark:text-white">
               Registrar compra
             </h2>
             <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">
@@ -230,11 +284,12 @@ export function InventoryPage() {
             {saving ? 'Guardando…' : 'Registrar compra'}
           </button>
         </form>
-
+      )}
+      {modal === 'adjustment' && (
         <form className={`grid grid-cols-1 gap-4 ${panelClasses}`} onSubmit={submitAdjustment}>
           <div>
             <p className="font-bold text-primary-700 dark:text-primary-300">Corrección</p>
-            <h2 className="mt-1 text-xl font-bold text-surface-900 dark:text-white">
+            <h2 id="stock-modal-title" className="mt-1 text-xl font-bold text-surface-900 dark:text-white">
               Ajustar stock
             </h2>
             <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">
@@ -297,7 +352,18 @@ export function InventoryPage() {
             {saving ? 'Guardando…' : 'Guardar ajuste'}
           </button>
         </form>
-      </div>
+      )}
+            <button
+              type="button"
+              className="mt-3 min-h-11 rounded-xl border border-surface-300 px-4 font-semibold text-surface-700 hover:bg-surface-100 dark:border-surface-700 dark:text-surface-100 dark:hover:bg-surface-800"
+              disabled={saving}
+              onClick={() => setModal(null)}
+            >
+              Cancelar
+            </button>
+          </section>
+        </div>
+      )}
 
       <section className={panelClasses}>
         <div className="mb-4">
