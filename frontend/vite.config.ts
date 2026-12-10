@@ -16,7 +16,9 @@ export default defineConfig({
         theme_color: '#0ea5e9',
         background_color: '#f8fafc',
         display: 'standalone',
+        orientation: 'portrait-primary',
         start_url: '/',
+        scope: '/',
         lang: 'es-AR',
         icons: [
           { src: 'pwa-192x192.svg', sizes: '192x192', type: 'image/svg+xml' },

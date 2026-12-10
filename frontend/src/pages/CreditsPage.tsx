@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiRequest } from '../services/api'
@@ -6,24 +6,10 @@ import { formatCurrency, formatDateTime, formatQuantity } from '../services/tran
 import type {
   CreditSettlementItemConfirmation,
   CreditWithdrawal,
-  Customer,
   OwnerDestination,
   PaymentDestination,
   PaymentMethod,
-  TransactionPerson,
-  TransactionProduct,
 } from '../types/transactions'
-
-interface WithdrawalPayload {
-  customer_id: string
-  seller_id: string
-  items: { product_id: string; quantity: string }[]
-}
-
-interface WithdrawalMutation {
-  payload: WithdrawalPayload
-  idempotencyKey: string
-}
 
 interface SettlementPayload {
   payment_method: PaymentMethod
@@ -37,7 +23,6 @@ interface SettlementMutation {
   idempotencyKey: string
 }
 
-type QuantityDraft = Record<string, string>
 type DestinationDraft = Record<string, OwnerDestination>
 
 function errorMessage(error: unknown): string {
@@ -266,32 +251,13 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
 
 export function CreditsPage() {
   const queryClient = useQueryClient()
-  const idempotency = useRef<{ fingerprint: string; key: string } | null>(null)
   const settlementIdempotency = useRef<{ fingerprint: string; key: string } | null>(null)
-  const [customerId, setCustomerId] = useState('')
-  const [sellerId, setSellerId] = useState('')
   const [expandedCustomerId, setExpandedCustomerId] = useState<string | null>(null)
-  const [quantities, setQuantities] = useState<QuantityDraft>({})
 
-  const productsQuery = useQuery({
-    queryKey: ['products'],
-    queryFn: () => apiRequest<TransactionProduct[]>('/catalog/products'),
-  })
-  const peopleQuery = useQuery({
-    queryKey: ['people'],
-    queryFn: () => apiRequest<TransactionPerson[]>('/catalog/people'),
-  })
-  const customersQuery = useQuery({
-    queryKey: ['customers'],
-    queryFn: () => apiRequest<Customer[]>('/customers'),
-  })
   const creditsQuery = useQuery({
     queryKey: ['credits'],
     queryFn: () => apiRequest<CreditWithdrawal[]>('/credits'),
   })
-  const sellers = (peopleQuery.data ?? []).filter((person) => person.is_seller)
-  const products = productsQuery.data ?? []
-  const selectedProducts = products.filter((product) => Number(quantities[product.id] ?? 0) > 0)
   const customerCredits = Object.values(
     (creditsQuery.data ?? []).reduce<
       Record<
@@ -309,24 +275,6 @@ export function CreditsPage() {
       return groups
     }, {}),
   )
-
-  const withdrawalMutation = useMutation({
-    mutationFn: ({ payload, idempotencyKey }: WithdrawalMutation) =>
-      apiRequest<CreditWithdrawal>('/credits', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['credits'] }),
-        queryClient.invalidateQueries({ queryKey: ['products'] }),
-      ])
-      setQuantities({})
-      setCustomerId('')
-      idempotency.current = null
-    },
-  })
 
   const settlementMutation = useMutation({
     mutationFn: ({ withdrawalId, payload, idempotencyKey }: SettlementMutation) =>
@@ -346,25 +294,6 @@ export function CreditsPage() {
       await queryClient.invalidateQueries({ queryKey: ['credits'] })
     },
   })
-
-  function submitWithdrawal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const activeSellerId = sellerId || sellers[0]?.id
-    if (!customerId || !activeSellerId || selectedProducts.length === 0) return
-    const payload: WithdrawalPayload = {
-      customer_id: customerId,
-      seller_id: activeSellerId,
-      items: selectedProducts.map((product) => ({
-        product_id: product.id,
-        quantity: quantities[product.id],
-      })),
-    }
-    const fingerprint = JSON.stringify(payload)
-    if (idempotency.current?.fingerprint !== fingerprint) {
-      idempotency.current = { fingerprint, key: crypto.randomUUID() }
-    }
-    withdrawalMutation.mutate({ payload, idempotencyKey: idempotency.current.key })
-  }
 
   async function submitSettlement(withdrawal: CreditWithdrawal, payload: SettlementPayload) {
     const fingerprint = JSON.stringify({ withdrawalId: withdrawal.id, payload })
@@ -387,91 +316,6 @@ export function CreditsPage() {
           El fiado guarda cantidades, no una deuda fija. El cobro usa el precio vigente y no vuelve a descontar stock.
         </p>
       </header>
-
-      <form
-        className="space-y-5 rounded-2xl border border-surface-200 bg-white p-4 shadow-sm dark:border-surface-800 dark:bg-surface-900 sm:p-6"
-        onSubmit={submitWithdrawal}
-      >
-        <h2 className="text-xl font-bold text-surface-900 dark:text-white">Registrar retiro</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-semibold">
-            Cliente identificado
-            <select
-              className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
-              required
-              value={customerId}
-              onChange={(event) => setCustomerId(event.target.value)}
-            >
-              <option value="">Seleccioná un cliente</option>
-              {(customersQuery.data ?? []).map((customer) => (
-                <option key={customer.id} value={customer.id}>{customer.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-semibold">
-            Vendedor
-            <select
-              className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
-              required
-              value={sellerId || sellers[0]?.id || ''}
-              onChange={(event) => setSellerId(event.target.value)}
-            >
-              {sellers.map((seller) => (
-                <option key={seller.id} value={seller.id}>{seller.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <p className="text-sm font-semibold text-surface-700 dark:text-surface-200">
-          Elegí productos y cantidades. No se registra un precio al retirar.
-        </p>
-        {productsQuery.error && <p className="text-sm text-red-700" role="alert">{errorMessage(productsQuery.error)}</p>}
-        <div className="grid gap-3">
-          {products.map((product) => (
-            <label
-              key={product.id}
-              className="grid min-h-14 grid-cols-[minmax(0,1fr)_8rem] items-center gap-3 rounded-xl border border-surface-200 p-3 dark:border-surface-700"
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{product.name}</span>
-                <span className="block text-sm text-surface-500 dark:text-surface-400">
-                  {product.owner.name} · Stock: {formatQuantity(product.stock_quantity, product.sale_unit)}
-                </span>
-              </span>
-              <input
-                className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
-                type="number"
-                min="0"
-                max={product.track_stock ? Number(product.stock_quantity) : undefined}
-                step="0.001"
-                value={quantities[product.id] ?? '0'}
-                onChange={(event) =>
-                  setQuantities((current) => ({ ...current, [product.id]: event.target.value }))
-                }
-                aria-label={`Cantidad fiada de ${product.name}`}
-              />
-            </label>
-          ))}
-        </div>
-        <button
-          type="submit"
-          className="min-h-12 w-full rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700 disabled:opacity-50 sm:w-auto"
-          disabled={
-            withdrawalMutation.isPending ||
-            !customerId ||
-            sellers.length === 0 ||
-            selectedProducts.length === 0
-          }
-        >
-          {withdrawalMutation.isPending ? 'Guardando…' : 'Registrar retiro fiado'}
-        </button>
-        {withdrawalMutation.error && (
-          <p className="text-sm text-red-700" role="alert">{errorMessage(withdrawalMutation.error)}</p>
-        )}
-        {withdrawalMutation.isSuccess && (
-          <p className="text-sm font-semibold text-green-700" role="status">Retiro registrado correctamente.</p>
-        )}
-      </form>
 
       <section className="space-y-4" aria-labelledby="credits-list-title">
         <h2 id="credits-list-title" className="text-2xl font-bold text-surface-900 dark:text-white">
@@ -533,7 +377,8 @@ export function CreditsPage() {
                       />
                     ))}
                   </div>
-                )}
+                )
+                }
               </article>
             )
           })}

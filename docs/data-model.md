@@ -15,7 +15,7 @@ The first Foundation migration creates authentication identities:
 
 ## Phase 2 entities
 
-- `people`: separate owner/seller identities; Abel and Mirna are initialized by an explicit idempotent command.
+- `people`: separate owner/seller identities; Abel, Mirna and Gabi are initialized by an explicit idempotent command.
 - `categories`: active product categories.
 - `products`: owner, category, name, SKU, decimal stock, sale unit and archive status.
 - `product_prices`: immutable historical price records.

@@ -5,11 +5,11 @@ import { ApiError, apiRequest } from '../services/api'
 import { formatCurrency, formatDateTime, formatQuantity } from '../services/transactionFormatting'
 import type {
   Customer,
-  CreditWithdrawal,
   OwnerDestination,
   PaymentDestination,
   PaymentMethod,
   Sale,
+  SaleDraftLine,
   TransactionPerson,
   TransactionProduct,
 } from '../types/transactions'
@@ -22,33 +22,11 @@ interface SalePayload {
   owner_destinations: OwnerDestination[]
 }
 
-interface SaleMutation {
-  payload: SalePayload
-  idempotencyKey: string
-}
-
-interface CreditPayload {
-  customer_id: string
-  seller_id: string
-  items: { product_id: string; quantity: string }[]
-}
-
-interface CreditMutation {
-  payload: CreditPayload
-  idempotencyKey: string
-}
-
-interface SaleDraftLine {
-  id: string
-  product_id: string
-  quantity: string
-}
-
-type DestinationDraft = Record<string, OwnerDestination>
-
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'No se pudo completar la operación.'
 }
+
+type DestinationDraft = Record<string, OwnerDestination>
 
 function destinationFor(ownerId: string, destinations: DestinationDraft): OwnerDestination {
   return destinations[ownerId] ?? {
@@ -61,10 +39,8 @@ function destinationFor(ownerId: string, destinations: DestinationDraft): OwnerD
 export function SalesPage() {
   const queryClient = useQueryClient()
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null)
-  const creditIdempotency = useRef<{ fingerprint: string; key: string } | null>(null)
   const [sellerId, setSellerId] = useState('')
   const [customerId, setCustomerId] = useState('')
-  const [isCredit, setIsCredit] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo')
   const [draft, setDraft] = useState<SaleDraftLine[]>([])
   const [destinations, setDestinations] = useState<DestinationDraft>({})
@@ -85,10 +61,6 @@ export function SalesPage() {
     queryKey: ['sales'],
     queryFn: () => apiRequest<Sale[]>('/sales'),
   })
-  const creditsQuery = useQuery({
-    queryKey: ['credits'],
-    queryFn: () => apiRequest<CreditWithdrawal[]>('/credits'),
-  })
 
   const sellers = (peopleQuery.data ?? []).filter((person) => person.is_seller)
   const products = productsQuery.data ?? []
@@ -108,7 +80,7 @@ export function SalesPage() {
   }, 0)
 
   const saleMutation = useMutation({
-    mutationFn: ({ payload, idempotencyKey }: SaleMutation) =>
+    mutationFn: ({ payload, idempotencyKey }: { payload: SalePayload, idempotencyKey: string }) =>
       apiRequest<Sale>('/sales', {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
@@ -121,27 +93,8 @@ export function SalesPage() {
       ])
       setDraft([])
       setCustomerId('')
-      setIsCredit(false)
       setDestinations({})
       idempotency.current = null
-    },
-  })
-  const creditMutation = useMutation({
-    mutationFn: ({ payload, idempotencyKey }: CreditMutation) =>
-      apiRequest<CreditWithdrawal>('/credits', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['credits'] }),
-        queryClient.invalidateQueries({ queryKey: ['products'] }),
-      ])
-      setDraft([])
-      setCustomerId('')
-      setIsCredit(false)
-      creditIdempotency.current = null
     },
   })
 
@@ -168,23 +121,6 @@ export function SalesPage() {
     event.preventDefault()
     const activeSellerId = sellerId || sellers[0]?.id
     if (!activeSellerId || selectedProducts.length === 0) return
-    if (isCredit) {
-      if (!customerId) return
-      const payload: CreditPayload = {
-        customer_id: customerId,
-        seller_id: activeSellerId,
-        items: selectedLines.map((line) => ({
-          product_id: line.product_id,
-          quantity: line.quantity,
-        })),
-      }
-      const fingerprint = JSON.stringify(payload)
-      if (creditIdempotency.current?.fingerprint !== fingerprint) {
-        creditIdempotency.current = { fingerprint, key: crypto.randomUUID() }
-      }
-      creditMutation.mutate({ payload, idempotencyKey: creditIdempotency.current.key })
-      return
-    }
     const payload: SalePayload = {
       seller_id: activeSellerId,
       customer_id: customerId || null,
@@ -204,7 +140,6 @@ export function SalesPage() {
 
   const historyEntries = [
     ...(historyQuery.data ?? []).map((sale) => ({ type: 'sale' as const, id: sale.id, record: sale, occurredAt: sale.occurred_at })),
-    ...(creditsQuery.data ?? []).map((credit) => ({ type: 'credit' as const, id: credit.id, record: credit, occurredAt: credit.occurred_at })),
   ].sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
 
   return (
@@ -245,7 +180,6 @@ export function SalesPage() {
               value={customerId}
               onChange={(event) => {
                 setCustomerId(event.target.value)
-                if (!event.target.value) setIsCredit(false)
               }}
             >
               <option value="">Cliente desconocido</option>
@@ -254,7 +188,7 @@ export function SalesPage() {
               ))}
             </select>
           </label>
-          {!isCredit && <label className="space-y-1 text-sm font-semibold text-surface-700 dark:text-surface-200">
+          <label className="space-y-1 text-sm font-semibold text-surface-700 dark:text-surface-200">
             Medio de pago
             <select
               className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
@@ -265,23 +199,8 @@ export function SalesPage() {
               <option value="transferencia">Transferencia</option>
               <option value="otro">Otro</option>
             </select>
-          </label>}
+          </label>
         </div>
-        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-surface-200 px-4 dark:border-surface-700">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={isCredit}
-            disabled={!customerId}
-            onChange={(event) => setIsCredit(event.target.checked)}
-          />
-          <span>
-            <span className="block font-bold">Fiado</span>
-            <span className="block text-sm text-surface-500 dark:text-surface-400">
-              {customerId ? 'El cobro se registra cuando se salde.' : 'Elegí un cliente con nombre para habilitar el fiado.'}
-            </span>
-          </span>
-        </label>
 
         <section className="space-y-3" aria-labelledby="sale-products-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -383,7 +302,7 @@ export function SalesPage() {
           </div>
         </section>
 
-        {!isCredit && ownerIds.length > 0 && (
+        {ownerIds.length > 0 && (
           <section className="space-y-3" aria-labelledby="sale-allocation-title">
             <h3 id="sale-allocation-title" className="font-bold text-surface-900 dark:text-white">
               Destino del cobro por propietario
@@ -444,28 +363,22 @@ export function SalesPage() {
             className="min-h-12 rounded-xl bg-primary-600 px-6 font-bold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={
               saleMutation.isPending ||
-              creditMutation.isPending ||
               selectedLines.length === 0 ||
               selectedLines.length !== draft.length ||
               sellers.length === 0 ||
               selectedLines.some((line) =>
                 products.find((product) => product.id === line.product_id)?.current_price === null,
-              ) ||
-              (isCredit && !customerId)
+              )
             }
           >
-            {saleMutation.isPending || creditMutation.isPending
+            {saleMutation.isPending
               ? 'Guardando…'
-              : isCredit ? 'Registrar fiado' : 'Registrar venta'}
+              : 'Registrar venta'}
           </button>
         </div>
         {saleMutation.error && <p className="text-sm text-red-700" role="alert">{errorMessage(saleMutation.error)}</p>}
-        {creditMutation.error && <p className="text-sm text-red-700" role="alert">{errorMessage(creditMutation.error)}</p>}
         {saleMutation.isSuccess && (
           <p className="text-sm font-semibold text-green-700" role="status">La venta se registró correctamente.</p>
-        )}
-        {creditMutation.isSuccess && (
-          <p className="text-sm font-semibold text-green-700" role="status">El fiado se registró correctamente.</p>
         )}
       </form>
 
@@ -475,70 +388,44 @@ export function SalesPage() {
             Historial de ventas
           </h2>
           <p className="text-sm text-surface-600 dark:text-surface-300">
-            Ventas pagadas y fiados quedan registrados en una sola cronología.
+            Las ventas pagadas quedan registradas con sus productos, precios y destinos de cobro.
           </p>
         </div>
-        {(historyQuery.isPending || creditsQuery.isPending) && <p role="status">Cargando historial…</p>}
+        {(historyQuery.isPending) && <p role="status">Cargando historial…</p>}
         {historyQuery.error && <p className="text-sm text-red-700" role="alert">{errorMessage(historyQuery.error)}</p>}
-        {creditsQuery.error && <p className="text-sm text-red-700" role="alert">{errorMessage(creditsQuery.error)}</p>}
         <div className="grid gap-3">
-          {historyEntries.map((entry) => entry.type === 'sale' ? (
+          {historyEntries.map((entry) => (
             <article key={`sale-${entry.id}`} className="space-y-3 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900 sm:p-5">
               {(() => {
                 const sale = entry.record
                 return <>
-              <header className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-bold text-surface-900 dark:text-white">{sale.customer_name}</h3>
-                  <p className="text-sm text-surface-500 dark:text-surface-400">
-                    {formatDateTime(sale.occurred_at)} · Vendedor: {sale.seller_name} · {sale.payment_method}
-                  </p>
-                </div>
-                <p className="text-lg font-extrabold">{formatCurrency(sale.total)}</p>
-              </header>
-              <ul className="space-y-1 text-sm">
-                {sale.items.map((item) => (
-                  <li key={item.id} className="flex flex-wrap justify-between gap-x-4">
-                    <span>{formatQuantity(item.quantity, item.sale_unit)} {item.product_name} · {item.owner_name}</span>
-                    <span>{formatCurrency(item.total)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-surface-500 dark:text-surface-400">
-                {sale.allocations.map((allocation) =>
-                  `${allocation.owner_name}: ${formatCurrency(allocation.amount)} (${allocation.destination_type === 'cash_register' ? 'caja' : 'cuenta del propietario'})`,
-                ).join(' · ')}
-              </p>
-                </>
-              })()}
-            </article>
-          ) : (
-            <article key={`credit-${entry.id}`} className="space-y-3 rounded-2xl border border-amber-200 bg-white p-4 dark:border-amber-900 dark:bg-surface-900 sm:p-5">
-              {(() => {
-                const credit = entry.record
-                return <>
                   <header className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-surface-900 dark:text-white">{credit.customer_name} · Fiado</h3>
+                      <h3 className="font-bold text-surface-900 dark:text-white">{sale.customer_name}</h3>
                       <p className="text-sm text-surface-500 dark:text-surface-400">
-                        {formatDateTime(credit.occurred_at)} · Vendedor: {credit.seller_name}
+                        {formatDateTime(sale.occurred_at)} · Vendedor: {sale.seller_name} · {sale.payment_method}
                       </p>
                     </div>
-                    <p className="text-lg font-extrabold">{formatCurrency(credit.estimated_total)}</p>
+                    <p className="text-lg font-extrabold">{formatCurrency(sale.total)}</p>
                   </header>
                   <ul className="space-y-1 text-sm">
-                    {credit.items.map((item) => (
+                    {sale.items.map((item) => (
                       <li key={item.id} className="flex flex-wrap justify-between gap-x-4">
                         <span>{formatQuantity(item.quantity, item.sale_unit)} {item.product_name} · {item.owner_name}</span>
-                        <span>{formatCurrency(item.estimated_total)}</span>
+                        <span>{formatCurrency(item.total)}</span>
                       </li>
                     ))}
                   </ul>
+                  <p className="text-xs text-surface-500 dark:text-surface-400">
+                    {sale.allocations.map((allocation) =>
+                      `${allocation.owner_name}: ${formatCurrency(allocation.amount)} (${allocation.destination_type === 'cash_register' ? 'caja' : 'cuenta del propietario'})`,
+                    ).join(' · ')}
+                  </p>
                 </>
               })()}
             </article>
           ))}
-          {!historyQuery.isPending && !creditsQuery.isPending && !historyQuery.error && !creditsQuery.error && historyEntries.length === 0 && (
+          {!historyQuery.isPending && !historyQuery.error && historyEntries.length === 0 && (
             <p className="rounded-xl bg-surface-100 p-4 text-sm dark:bg-surface-800">Todavía no hay ventas registradas.</p>
           )}
         </div>

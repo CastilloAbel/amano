@@ -3,7 +3,7 @@
 ## Confirmed for Foundation
 
 - Abel is the initial authenticated operator and also acts independently as seller and customer.
-- Mirna is a seller and product owner but does not initially require authentication.
+- Mirna and Gabi are sellers and product owners but do not initially require authentication.
 - Product owners and authenticated operators are distinct concepts.
 - ARS is the monetary currency and `es-AR` is the display locale.
 - Sales from 00:00 through 01:00 belong to the preceding local business day.

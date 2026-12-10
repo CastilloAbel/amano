@@ -4,7 +4,7 @@
 
 A Mano is a private, mobile-first management platform for an Argentine neighborhood market selling beverages, produce, ice cream and frozen food. The application manages inventory, sales, customer credit (fiados), returnable containers, purchases, expenses and dashboards.
 
-The project starts from an empty directory. Do not assume any existing implementation. The intended repository name is `amano`; confirm the current directory before renaming anything. The initial operator is Abel. Mirna is another seller and product owner, but does not initially require a login.
+The project starts from an empty directory. Do not assume any existing implementation. The intended repository name is `amano`; confirm the current directory before renaming anything. The initial operator is Abel. Mirna and Gabi are sellers and product owners, but do not initially require login.
 
 All user-facing content MUST be in Spanish (Argentina), including labels, validation messages, errors, dates, accessibility labels and PWA metadata. Source code, identifiers, technical documentation and commits should be in English. Use ARS and `es-AR` formatting; use `America/Argentina/Cordoba` for business reporting and UTC for stored timestamps.
 
@@ -22,7 +22,7 @@ Completed:
 - Spanish responsive shell, light/dark themes and bottle-and-hand Inicio icon.
 - Bearer token restored by `sessionStorage` in `frontend/src/services/api.ts`; do not use `localStorage`.
 - Catalog, inventory, customers, paid sales and fiado migrations and routes implemented.
-- Abel and Mirna initialization command implemented.
+- Abel, Mirna and Gabi initialization command implemented.
 - Frontend lint, typecheck, tests and production build currently pass.
 - Backend Ruff and mypy currently pass.
 

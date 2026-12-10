@@ -1,12 +1,42 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { useTheme } from '../hooks/useTheme'
 import { setAccessToken } from '../services/api'
 import { BottleHandIcon } from './BottleHandIcon'
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
 export function Shell() {
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
+  const [showIosGuide, setShowIosGuide] = useState(false)
+
+  useEffect(() => {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+    if (isStandalone) setInstallPrompt(null)
+
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as InstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handleInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
+  }, [])
+
+  async function installApp() {
+    if (!installPrompt) {
+      setShowIosGuide(true)
+      return
+    }
+    await installPrompt.prompt()
+    await installPrompt.userChoice
+    setInstallPrompt(null)
+  }
 
   const navigation = [
     { to: '/', label: 'Inicio', icon: <BottleHandIcon className="nav-icon" /> },
@@ -27,6 +57,13 @@ export function Shell() {
         <div className="flex items-center gap-1 sm:gap-3">
           <button
             type="button"
+            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-surface-800 sm:px-3"
+            onClick={() => void installApp()}
+          >
+            Instalar app
+          </button>
+          <button
+            type="button"
             className="min-h-11 rounded-lg px-2 text-sm font-semibold text-surface-600 hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-800 sm:px-3"
             onClick={() => {
               setAccessToken(null)
@@ -40,17 +77,18 @@ export function Shell() {
             className="min-h-11 w-11 rounded-xl text-lg text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-surface-800"
             onClick={toggleTheme}
             aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
-            title={theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
           >
             {theme === 'light' ? '◐' : '☀'}
           </button>
         </div>
       </header>
+
       <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-6 sm:py-7 lg:ml-60 lg:px-8">
         <Outlet />
       </main>
+
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-surface-200 bg-white/95 px-1 py-2 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur dark:border-surface-800 dark:bg-surface-900/95 lg:inset-y-16 lg:right-auto lg:w-60 lg:flex-col lg:content-start lg:overflow-x-visible lg:border-r lg:border-t-0 lg:p-4"
+        className="fixed inset-x-0 bottom-0 z-30 flex gap-1 overflow-x-auto border-t border-surface-200 bg-white/95 px-1 py-2 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur dark:border-surface-800 dark:bg-surface-900/95 lg:inset-y-16 lg:right-auto lg:w-60 lg:flex-col lg:overflow-x-visible lg:border-r lg:border-t-0 lg:p-4"
         aria-label="Navegación principal"
       >
         {navigation.map((item) => (
@@ -68,6 +106,23 @@ export function Shell() {
           </NavLink>
         ))}
       </nav>
+
+      {showIosGuide && (
+        <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-3 sm:place-items-center" role="dialog" aria-modal="true" aria-labelledby="install-title">
+          <section className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-xl dark:bg-surface-900">
+            <h2 id="install-title" className="text-lg font-bold">Instalar A Mano</h2>
+            <p className="text-sm text-surface-600 dark:text-surface-300">
+              En iPhone o iPad: abrí el menú Compartir de Safari y elegí <strong>Agregar a Inicio</strong>.
+            </p>
+            <p className="text-sm text-surface-600 dark:text-surface-300">
+              En Android: usá el menú del navegador y elegí <strong>Instalar aplicación</strong> o <strong>Agregar a pantalla principal</strong>.
+            </p>
+            <button type="button" className="min-h-11 w-full rounded-xl bg-primary-600 px-4 font-bold text-white" onClick={() => setShowIosGuide(false)}>
+              Entendido
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

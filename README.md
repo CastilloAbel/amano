@@ -88,7 +88,7 @@ No catalog, sales, fiados, container ledger or expense features are implemented 
 
 Phase 2 provides people, categories, products, price history, purchases and auditable inventory movements. Products require an owner and category, support decimal quantities and never receive invented prices or opening stock.
 
-Initialize the Abel and Mirna people records locally:
+Initialize the Abel, Mirna and Gabi people records locally:
 
 ```sh
 cd backend

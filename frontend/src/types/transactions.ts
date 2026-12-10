@@ -107,3 +107,9 @@ export interface CreditSettlementItemConfirmation {
   credit_item_id: string
   expected_unit_price: DecimalValue
 }
+
+export interface SaleDraftLine {
+  id: string
+  product_id: string
+  quantity: string
+}
