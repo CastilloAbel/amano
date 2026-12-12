@@ -1,0 +1,15 @@
+http:
+  routers:
+    api:
+      rule: "Host(`54.94.100.185`) && PathPrefix(`/api/v1`)"
+      entrypoints:
+        - websecure
+      tls:
+        certResolver: letsencrypt
+      service: amano
+      priority: 100
+  services:
+    amano:
+      loadBalancer:
+        servers:
+          - url: "http://api:3000"

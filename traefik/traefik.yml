@@ -1,0 +1,35 @@
+api:
+  insecure: false
+  dashboard: true
+entrypoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    http:
+      tls: true
+providers:
+  docker:
+    exposedByDefault: false
+    network: proxy
+  file:
+    directory: /dynamic
+    watch: true
+log:
+  level: INFO
+accessLog: true
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: "castillokev.abel@gmail.com"
+      storage: "/letsencrypt/acme.json"
+      profile: "shortlived"
+      certificatesDuration: 160
+      disableCommonName: true
+      httpChallenge:
+        entryPoint: web

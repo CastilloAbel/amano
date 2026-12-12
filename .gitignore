@@ -29,3 +29,10 @@ tailwind.config.js
 tailwind.config.ts
 postcss.config.js
 postcss.config.ts
+
+certs
+certs/*
+secrets
+secrets/*
+amano.pem
+traefik/letsencrypt
