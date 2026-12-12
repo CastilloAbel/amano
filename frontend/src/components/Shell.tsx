@@ -17,9 +17,6 @@ export function Shell() {
   const [showIosGuide, setShowIosGuide] = useState(false)
 
   useEffect(() => {
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-    if (isStandalone) setInstallPrompt(null)
-
     const handleInstallPrompt = (event: Event) => {
       event.preventDefault()
       setInstallPrompt(event as InstallPromptEvent)
