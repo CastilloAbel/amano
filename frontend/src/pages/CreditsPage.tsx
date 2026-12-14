@@ -4,15 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiRequest } from '../services/api'
 import { formatCurrency, formatDateTime, formatQuantity } from '../services/transactionFormatting'
 import type {
+  CreditPaymentMethod,
   CreditSettlementItemConfirmation,
   CreditWithdrawal,
   OwnerDestination,
   PaymentDestination,
-  PaymentMethod,
 } from '../types/transactions'
 
 interface SettlementPayload {
-  payment_method: PaymentMethod
+  payment_method: CreditPaymentMethod
   items: CreditSettlementItemConfirmation[]
   owner_destinations: OwnerDestination[]
 }
@@ -44,14 +44,12 @@ interface WithdrawalCardProps {
 }
 
 function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo')
+  const [paymentMethod, setPaymentMethod] = useState<CreditPaymentMethod>('efectivo')
   const [destinations, setDestinations] = useState<DestinationDraft>({})
   const [error, setError] = useState('')
   const openItems = withdrawal.items.filter((item) => Number(item.outstanding_quantity) > 0)
-  const selectedItems = openItems.filter((item) => selectedIds.includes(item.id))
-  const ownerIds = [...new Set(selectedItems.map((item) => item.owner_id))]
-  const estimate = selectedItems.reduce(
+  const ownerIds = [...new Set(openItems.map((item) => item.owner_id))]
+  const estimate = openItems.reduce(
     (sum, item) => sum + Number(item.estimated_total ?? 0),
     0,
   )
@@ -71,13 +69,13 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
 
   async function submitSettlement() {
     setError('')
-    if (selectedItems.length === 0) return
-    if (selectedItems.some((item) => item.current_price === null)) {
+    if (openItems.length === 0) return
+    if (openItems.some((item) => item.current_price === null)) {
       setError('Hay productos sin precio vigente. Actualizá sus precios antes de cobrar.')
       return
     }
-    const confirmedTotal = selectedItems.reduce(
-      (sum, item) => sum + Number(item.outstanding_quantity) * Number(item.current_price),
+    const confirmedTotal = openItems.reduce(
+      (sum, item) => sum + Number(item.estimated_total ?? 0),
       0,
     )
     const formattedTotal = formatCurrency(confirmedTotal)
@@ -86,7 +84,7 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
     }
     const payload: SettlementPayload = {
       payment_method: paymentMethod,
-      items: selectedItems.map((item) => ({
+      items: openItems.map((item) => ({
         credit_item_id: item.id,
         expected_unit_price: String(item.current_price),
       })),
@@ -94,7 +92,6 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
     }
     try {
       await onSettle(withdrawal, payload)
-      setSelectedIds([])
       setDestinations({})
     } catch (settlementError) {
       setError(errorMessage(settlementError))
@@ -121,20 +118,6 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
           const outstanding = Number(item.outstanding_quantity)
           return (
             <li key={item.id} className="flex min-h-14 items-center gap-3 py-2">
-              <input
-                type="checkbox"
-                className="size-5 shrink-0"
-                checked={selectedIds.includes(item.id)}
-                disabled={outstanding <= 0}
-                onChange={(event) =>
-                  setSelectedIds((current) =>
-                    event.target.checked
-                      ? [...current, item.id]
-                      : current.filter((id) => id !== item.id),
-                  )
-                }
-                aria-label={`Seleccionar ${item.product_name} para cobrar`}
-              />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{item.product_name} · {item.owner_name}</span>
                 <span className="block text-sm text-surface-500 dark:text-surface-400">
@@ -152,7 +135,7 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
         })}
       </ul>
 
-      {selectedItems.length > 0 && (
+      {openItems.length > 0 && (
         <section className="space-y-3 rounded-xl bg-surface-50 p-3 dark:bg-surface-800" aria-label="Confirmación del cobro">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold">
@@ -160,18 +143,17 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
               <select
                 className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
                 value={paymentMethod}
-                onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)}
+                onChange={(event) => setPaymentMethod(event.target.value as CreditPaymentMethod)}
               >
                 <option value="efectivo">Efectivo</option>
                 <option value="transferencia">Transferencia</option>
-                <option value="otro">Otro</option>
               </select>
             </label>
-            <p className="self-end text-lg font-extrabold">Total a confirmar: {formatCurrency(estimate)}</p>
+            <p className="self-end text-lg font-extrabold">Total a cobrar: {formatCurrency(estimate)}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {ownerIds.map((ownerId) => {
-              const owner = selectedItems.find((item) => item.owner_id === ownerId)
+              const owner = openItems.find((item) => item.owner_id === ownerId)
               const destination = destinationFor(ownerId, destinations)
               return (
                 <div key={ownerId} className="space-y-2 rounded-xl border border-surface-200 p-3 dark:border-surface-700">
@@ -217,10 +199,10 @@ function WithdrawalCard({ withdrawal, isSettling, onSettle }: WithdrawalCardProp
           <button
             type="button"
             className="min-h-12 w-full rounded-xl bg-primary-600 px-5 font-bold text-white hover:bg-primary-700 disabled:opacity-50 sm:w-auto"
-            disabled={isSettling || selectedItems.some((item) => item.current_price === null)}
+            disabled={isSettling || openItems.some((item) => item.current_price === null)}
             onClick={() => void submitSettlement()}
           >
-            {isSettling ? 'Guardando…' : `Confirmar cobro · ${formatCurrency(estimate)}`}
+            {isSettling ? 'Guardando…' : `Marcar fiado como pagado · ${formatCurrency(estimate)}`}
           </button>
         </section>
       )}

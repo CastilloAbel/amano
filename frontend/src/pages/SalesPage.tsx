@@ -8,6 +8,7 @@ import type {
   OwnerDestination,
   PaymentDestination,
   PaymentMethod,
+  CreditWithdrawal,
   Sale,
   SaleDraftLine,
   TransactionPerson,
@@ -20,6 +21,17 @@ interface SalePayload {
   payment_method: PaymentMethod
   items: { product_id: string; quantity: string }[]
   owner_destinations: OwnerDestination[]
+}
+
+interface CreditPayload {
+  customer_id: string
+  seller_id: string
+  items: { product_id: string; quantity: string }[]
+}
+
+interface CreditMutation {
+  payload: CreditPayload
+  idempotencyKey: string
 }
 
 function errorMessage(error: unknown): string {
@@ -39,8 +51,10 @@ function destinationFor(ownerId: string, destinations: DestinationDraft): OwnerD
 export function SalesPage() {
   const queryClient = useQueryClient()
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null)
+  const creditIdempotency = useRef<{ fingerprint: string; key: string } | null>(null)
   const [sellerId, setSellerId] = useState('')
   const [customerId, setCustomerId] = useState('')
+  const [isCredit, setIsCredit] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo')
   const [draft, setDraft] = useState<SaleDraftLine[]>([])
   const [destinations, setDestinations] = useState<DestinationDraft>({})
@@ -98,6 +112,26 @@ export function SalesPage() {
     },
   })
 
+  const creditMutation = useMutation({
+    mutationFn: ({ payload, idempotencyKey }: CreditMutation) =>
+      apiRequest<CreditWithdrawal>('/credits', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['credits'] }),
+        queryClient.invalidateQueries({ queryKey: ['products'] }),
+      ])
+      setDraft([])
+      setCustomerId('')
+      setIsCredit(false)
+      setDestinations({})
+      creditIdempotency.current = null
+    },
+  })
+
   function updateDraftLine(lineId: string, updates: Partial<SaleDraftLine>) {
     setDraft((current) =>
       current.map((line) => line.id === lineId ? { ...line, ...updates } : line),
@@ -121,6 +155,23 @@ export function SalesPage() {
     event.preventDefault()
     const activeSellerId = sellerId || sellers[0]?.id
     if (!activeSellerId || selectedProducts.length === 0) return
+    if (isCredit) {
+      if (!customerId) return
+      const payload: CreditPayload = {
+        customer_id: customerId,
+        seller_id: activeSellerId,
+        items: selectedLines.map((line) => ({
+          product_id: line.product_id,
+          quantity: line.quantity,
+        })),
+      }
+      const fingerprint = JSON.stringify(payload)
+      if (creditIdempotency.current?.fingerprint !== fingerprint) {
+        creditIdempotency.current = { fingerprint, key: crypto.randomUUID() }
+      }
+      creditMutation.mutate({ payload, idempotencyKey: creditIdempotency.current.key })
+      return
+    }
     const payload: SalePayload = {
       seller_id: activeSellerId,
       customer_id: customerId || null,
@@ -180,15 +231,16 @@ export function SalesPage() {
               value={customerId}
               onChange={(event) => {
                 setCustomerId(event.target.value)
+                if (!event.target.value) setIsCredit(false)
               }}
             >
-              <option value="">Cliente desconocido</option>
+              <option value="">{isCredit ? 'Seleccioná un cliente registrado' : 'Cliente desconocido'}</option>
               {(customersQuery.data ?? []).map((customer) => (
                 <option key={customer.id} value={customer.id}>{customer.name}</option>
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm font-semibold text-surface-700 dark:text-surface-200">
+          {!isCredit && <label className="space-y-1 text-sm font-semibold text-surface-700 dark:text-surface-200">
             Medio de pago
             <select
               className="min-h-11 w-full rounded-xl border border-surface-300 bg-white px-3 dark:border-surface-700 dark:bg-surface-950"
@@ -199,8 +251,26 @@ export function SalesPage() {
               <option value="transferencia">Transferencia</option>
               <option value="otro">Otro</option>
             </select>
-          </label>
+          </label>}
         </div>
+
+        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-surface-200 px-4 dark:border-surface-700">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={isCredit}
+            disabled={!customerId}
+            onChange={(event) => setIsCredit(event.target.checked)}
+          />
+          <span>
+            <span className="block font-bold">Fiar productos</span>
+            <span className="block text-sm text-surface-500 dark:text-surface-400">
+              {customerId
+                ? 'Se crea un fiado para este cliente y se descuenta el stock una sola vez.'
+                : 'Elegí un cliente registrado para habilitar el fiado.'}
+            </span>
+          </span>
+        </label>
 
         <section className="space-y-3" aria-labelledby="sale-products-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -302,7 +372,7 @@ export function SalesPage() {
           </div>
         </section>
 
-        {ownerIds.length > 0 && (
+        {!isCredit && ownerIds.length > 0 && (
           <section className="space-y-3" aria-labelledby="sale-allocation-title">
             <h3 id="sale-allocation-title" className="font-bold text-surface-900 dark:text-white">
               Destino del cobro por propietario
@@ -363,22 +433,28 @@ export function SalesPage() {
             className="min-h-12 rounded-xl bg-primary-600 px-6 font-bold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={
               saleMutation.isPending ||
+              creditMutation.isPending ||
               selectedLines.length === 0 ||
               selectedLines.length !== draft.length ||
               sellers.length === 0 ||
               selectedLines.some((line) =>
                 products.find((product) => product.id === line.product_id)?.current_price === null,
-              )
+              ) ||
+              (isCredit && !customerId)
             }
           >
-            {saleMutation.isPending
+            {saleMutation.isPending || creditMutation.isPending
               ? 'Guardando…'
-              : 'Registrar venta'}
+              : isCredit ? 'Registrar fiado' : 'Registrar venta'}
           </button>
         </div>
         {saleMutation.error && <p className="text-sm text-red-700" role="alert">{errorMessage(saleMutation.error)}</p>}
+        {creditMutation.error && <p className="text-sm text-red-700" role="alert">{errorMessage(creditMutation.error)}</p>}
         {saleMutation.isSuccess && (
           <p className="text-sm font-semibold text-green-700" role="status">La venta se registró correctamente.</p>
+        )}
+        {creditMutation.isSuccess && (
+          <p className="text-sm font-semibold text-green-700" role="status">El fiado se registró correctamente.</p>
         )}
       </form>
 

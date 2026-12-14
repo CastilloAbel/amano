@@ -1,5 +1,6 @@
 export type DecimalValue = string | number
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'otro'
+export type CreditPaymentMethod = 'efectivo' | 'transferencia'
 export type PaymentDestination = 'cash_register' | 'owner_account'
 
 export interface TransactionPerson {
