@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 PaymentMethod = Literal["efectivo", "transferencia", "otro"]
+CreditPaymentMethod = Literal["efectivo", "transferencia"]
 PaymentDestination = Literal["cash_register", "owner_account"]
 
 
@@ -137,7 +138,7 @@ class CreditSettlementItemConfirmation(BaseModel):
 
 
 class CreditSettlementCreate(BaseModel):
-    payment_method: PaymentMethod
+    payment_method: CreditPaymentMethod
     items: list[CreditSettlementItemConfirmation] = Field(min_length=1)
     owner_destinations: list[OwnerDestinationInput] = Field(min_length=1)
 

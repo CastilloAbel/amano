@@ -14,7 +14,7 @@ A Mano is a private mobile-first management application implemented as a Git mon
 
 ## Backend layout
 
-Routes are thin; business rules belong in services and persistence belongs in repositories. Phase 1 uses direct repository boundaries only where useful. Financial and inventory writes will use transactions, row locks and idempotency keys in later phases.
+Routes are thin; business rules belong in services and persistence belongs in repositories. Financial and inventory writes use database transactions, row locks and idempotency keys. Sales and fiado withdrawals share the catalog and inventory models; fiado settlements are separate collection records and do not deduct stock again.
 
 ## Authentication
 
@@ -38,4 +38,8 @@ There are no microservices, queues, Redis, Kubernetes or external paid resources
 
 Catalog data uses people, categories, products and historical product prices. Ownership remains independent from the authenticated operator. Stock is maintained together with an append-only inventory movement ledger and purchase items. Positive quantities increase stock; insufficient stock is rejected rather than silently allowed.
 
-Money and inventory quantities use PostgreSQL `NUMERIC` and Python `Decimal`. Sales and settlements do not exist yet.
+Money and inventory quantities use PostgreSQL `NUMERIC` and Python `Decimal`.
+
+## Phase 3 sales and fiados
+
+Paid sales are created from Ventas. Fiados are also created there by selecting a registered customer and enabling `Fiar productos`; the request uses the idempotent `/api/v1/credits` endpoint. Fiados are grouped by customer in the Fiados screen and settled as a whole with efectivo or transferencia. Settlement totals use current prices after an explicit confirmation; price changes between review and save are rejected. Stock is reduced only when products are withdrawn, never when the fiado is collected.

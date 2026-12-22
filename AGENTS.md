@@ -57,6 +57,7 @@ Transactions and fiado source locations:
 - `POST /api/v1/sales`, `POST /api/v1/credits` and `POST /api/v1/credits/{withdrawal_id}/settlements` require `Idempotency-Key` headers.
 - Sale and settlement writes preserve immutable line snapshots and owner allocations.
 - Fiado withdrawal reduces stock once; settlement changes quantities and collected money but never reduces stock again.
+- Create fiados from Ventas only for an existing registered customer; the Fiados screen settles the full remaining withdrawal using efectivo or transferencia.
 - Settlement confirmation compares the operator's expected unit price with the server's current price and rejects stale confirmations with HTTP 409.
 - Sales and fiados lock products and aggregate requested quantities by product inside the database transaction.
 - `frontend/src/pages/SalesPage.tsx` and `frontend/src/pages/CreditsPage.tsx` must not report saved mutations until the API confirms success.

@@ -11,13 +11,12 @@
 
 ## Protected MVP rules
 
-The catalog and transaction rules in `AGENTS.md` remain authoritative. Phase 1 does not create users from real identity data, seed catalog data or implement sales, fiados, containers or expenses.
+The catalog and transaction rules in `AGENTS.md` remain authoritative. Paid sales and fiados are implemented. A fiado is created from Ventas only for a registered customer, reduces stock once, and records no collected revenue until settlement. The Fiados screen lists customer balances and settles the entire remaining withdrawal using efectivo or transferencia. Its estimated amount uses current product prices at settlement time; the server rejects a confirmation if a price changed after the operator reviewed it.
 
 ## Pending approval
 
 - Exact catalog units, prices and opening stock.
 - Ice cream and frozen-food ownership.
-- Whether mixed or partial fiado settlements are permitted.
 - Container types, deposits and physical empty-container stock.
 - Expense sharing and inventory costing.
 - Long-term hosting and deployment providers.

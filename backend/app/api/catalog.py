@@ -113,15 +113,25 @@ def update_product(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> ProductResponse:
-    product = db.get(Product, product_id)
+    product = db.scalar(
+        select(Product)
+        .options(selectinload(Product.owner), selectinload(Product.category))
+        .where(Product.id == product_id)
+    )
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(product, field, value)
     db.commit()
-    db.refresh(product)
-    return ProductResponse.model_validate(
-        {**product.__dict__, "current_price": latest_price(db, product.id)}
+    updated_product = db.scalar(
+        select(Product)
+        .options(selectinload(Product.owner), selectinload(Product.category))
+        .where(Product.id == product_id)
+    )
+    if updated_product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
+    return ProductResponse.model_validate(updated_product).model_copy(
+        update={"current_price": latest_price(db, updated_product.id)}
     )
 
 

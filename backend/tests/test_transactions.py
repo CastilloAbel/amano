@@ -158,6 +158,24 @@ def test_credit_withdrawal_and_current_price_settlement_do_not_decrease_stock_tw
     assert withdrawal.status_code == 201
     assert withdrawal.json()["estimated_total"] == "200.00"
 
+    unsupported_method = client.post(
+        f"/api/v1/credits/{withdrawal.json()['id']}/settlements",
+        json={
+            "payment_method": "otro",
+            "items": [
+                {
+                    "credit_item_id": withdrawal.json()["items"][0]["id"],
+                    "expected_unit_price": "100",
+                }
+            ],
+            "owner_destinations": [
+                {"owner_id": owner_a.id, "destination_type": "cash_register"}
+            ],
+        },
+        headers={"Idempotency-Key": "settlement-test-unsupported"},
+    )
+    assert unsupported_method.status_code == 422
+
     price_change = client.post(
         f"/api/v1/inventory/prices/{product.id}",
         json={"amount": "125"},
