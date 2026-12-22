@@ -36,3 +36,4 @@ secrets
 secrets/*
 amano.pem
 traefik/letsencrypt
+letsencrypt
